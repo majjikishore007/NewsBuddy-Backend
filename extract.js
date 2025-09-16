@@ -6,6 +6,7 @@ async function scrapeArticleText(url) {
   try {
     const res = await fetch(url);
     const data = await res.text();
+    // fs.writeFileSync('article.html', data);
     console.log(`Fetched article: ${url}`);
 
     const $ = cheerio.load(data);
@@ -26,25 +27,26 @@ async function scrapeArticleText(url) {
       ? new Date($('time').attr('datetime')).toDateString()
       : $('div[data-testid="date"]').text().trim() || '';
 
-    // Extract main body paragraphs
+    // Extract main body paragraphs using data-testid="paragraph-X"
     let articleText = '';
-    $(
-      'div[data-testid="article-body"] p, article p, .article-body__content p'
-    ).each((_idx, el) => {
-      const paragraph = $(el).text().trim();
-      if (
-        paragraph &&
-        !paragraph.match(
-          /^(Sign up|Reporting by|Our Standards|Access unmatched|All quotes delayed)/
-        )
-      ) {
-        articleText += paragraph + '\n\n';
-      }
-    });
+    let paragraphIndex = 0;
 
-    // If no body found, fall back to all <p>
+    while (true) {
+      const paragraph = $(`div[data-testid="paragraph-${paragraphIndex}"]`)
+        .text()
+        .trim();
+      if (!paragraph) {
+        break; // Exit if no more paragraphs found
+      }
+      articleText += paragraph + '\n\n';
+      paragraphIndex++;
+    }
+
+    // Fallback if no paragraphs found with data-testid
     if (!articleText.trim()) {
-      $('p').each((_idx, el) => {
+      $(
+        'div[data-testid="article-body"] p, article p, .article-body__content p'
+      ).each((_idx, el) => {
         const paragraph = $(el).text().trim();
         if (
           paragraph &&
@@ -63,11 +65,7 @@ async function scrapeArticleText(url) {
     console.log(`Successfully scraped: ${url}`);
     console.log('Extracted Text Preview:', fullText.substring(0, 200) + '...');
 
-    // Optional: Generate a summary (you can use a simple heuristic or integrate an LLM later)
-    // For now, use the first few paragraphs as summary
-    const summary = articleText.split('\n\n').slice(0, 3).join('\n\n').trim(); // First 3 paragraphs as summary
-
-    return { fullText, summary };
+    return { fullText };
   } catch (error) {
     console.error(`Error scraping ${url}:`, error.message);
     return { fullText: null, summary: null };
@@ -121,31 +119,22 @@ export async function extract_data(pc, index) {
   const sitemapIndexUrl =
     'https://www.reuters.com/arc/outboundfeeds/sitemap-index/?outputType=xml';
 
-  const articleUrls = await fetchArticleUrlsFromSitemap(sitemapIndexUrl, 1);
+  const articleUrls = await fetchArticleUrlsFromSitemap(sitemapIndexUrl, 20);
   console.log('Article URLs:', articleUrls.length);
   for (const url of articleUrls) {
-    const { fullText, summary } = await scrapeArticleText(url);
-    if (!fullText) continue;
-    fs.appendFileSync('articles.txt', `\n\nURL: ${url}\n\n${fullText}`);
-    console.log(
-      'Article Text:',
-      fullText ? fullText.substring(0, 200) + '...' : 'No text found'
-    );
-    console.log(summary);
+    // await scrapeArticleText(url);
+    const { fullText } = await scrapeArticleText(url);
 
-    // const chunks = chunkText(fullText, 5);
-    // console.log('Text Chunks:', chunks.length);
-    // chunks.forEach((chunk, idx) => {
-    //   console.log(`--- Chunk ${idx + 1} ---\n${chunk}\n`);
-    // });
+    const chunks = chunkText(fullText, 5);
+    console.log('Text Chunks:', chunks.length);
+    chunks.forEach(async (chunk, idx) => {
+      console.log(`--- Chunk ${idx + 1} --`);
 
-    // const embedding = await getEmbeddings(chunks[0]);
-    // console.log(embedding);
-
-    // const record = await prepareEmbeddings(embedding, url, chunks[0]);
-    // console.log('Prepared Record:', record);
-    // await index.upsert([record]);
-    // console.log('Upserted record into Pinecone index.');
+      const embedding = await getEmbeddings(chunk);
+      const record = await prepareEmbeddings(embedding, url, chunk);
+      await index.upsert([record]);
+      console.log('Upserted record into Pinecone index.');
+    });
   }
 }
 

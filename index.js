@@ -1,49 +1,37 @@
-import expess from 'express';
+import express from 'express';
+import { APP_PORT } from './config/credentials.js';
+import chatRoutes from './routes/chat.js';
+import { connectRedis } from './config/redis.js';
+import { createLLMClient, generateResponse } from './utils/llm.js';
 import { extract_data } from './extract.js';
-import { APP_PORT, PINECONE_API_KEY } from './config.js';
-import { Pinecone } from '@pinecone-database/pinecone';
-import e from 'express';
+import { createPineconeClient } from './utils/pinecone.js';
 
-const app = expess();
+const app = express();
 
 // define the pinecone vector db client
 
-const pc = new Pinecone({
-  apiKey: PINECONE_API_KEY,
-});
-const indexList = await pc.listIndexes();
-console.log('Pinecone Indexes:', indexList);
-
-const index = pc.index(
-  'newsbuddy-index',
-  'https://newsbuddy-index-153b9f8.svc.aped-4627-b74a.pinecone.io'
-);
-// console.log(index);
-
-if (!index) {
-  console.log('Creating index: newsbuddy-index');
-  await pc.createIndex({
-    name: 'newsbuddy-index',
-    dimension: 1024,
-    metric: 'cosine',
-    spec: {
-      serverless: {
-        cloud: 'aws',
-        region: 'us-east-1',
-      },
-    },
-    deletionProtection: 'disabled',
-  });
-} else {
-  console.log('Index already exists:', index.namespace);
-}
-
 // start scraping
-extract_data(pc, index);
+const { pc, index } = await createPineconeClient();
+// extract_data(pc, index);
+
+// app.use(express.json());
 
 app.get('/', (req, res) => {
-  res.send('API is running....');
+  res.status(200).send('Server is up and running');
 });
+
+// connect to redis
+// await connectRedis();
+// const agent = await createLLMClient();
+// console.log(
+//   await generateResponse(agent, 'define artificial intelligence in 100 words')
+// );
+
+// middleware to parse JSON bodies
+app.use(express.json());
+
+// routes
+app.use('/api', chatRoutes);
 
 app.listen(APP_PORT, () => {
   console.log(`Server is running on port ${APP_PORT}`);
