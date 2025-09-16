@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import { APP_PORT } from './config/credentials.js';
 import chatRoutes from './routes/chat.js';
 import { connectRedis } from './config/redis.js';
@@ -16,10 +17,6 @@ const { pc, index } = await createPineconeClient();
 
 // app.use(express.json());
 
-app.get('/', (req, res) => {
-  res.status(200).send('Server is up and running');
-});
-
 // connect to redis
 // await connectRedis();
 // const agent = await createLLMClient();
@@ -29,8 +26,16 @@ app.get('/', (req, res) => {
 
 // middleware to parse JSON bodies
 app.use(express.json());
-
+app.use(
+  cors({
+    origin: 'http://localhost:3000',
+  })
+);
 // routes
+app.get('/', (req, res) => {
+  res.status(200).send('Server is up and running');
+});
+
 app.use('/api', chatRoutes);
 
 app.listen(APP_PORT, () => {
