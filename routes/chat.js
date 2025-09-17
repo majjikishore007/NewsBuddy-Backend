@@ -25,15 +25,19 @@ router.post('/chat', async (req, res) => {
     // --- RAG LOGIC ---
     // 1. Embed the query
     const queryEmbedding = await getEmbeddings(query);
+    console.log('query embenddings', queryEmbedding);
+
     const { index } = await createPineconeClient();
 
     // 2. Retrieve relevant chunks from Pinecone
     const retrievedChunks = await query_vector(index, queryEmbedding, 3); // top 3
+    console.log('retirverd chunks -----', retrievedChunks);
 
     // 3. Construct context from retrieved chunks
     const context = retrievedChunks.matches
       .map((match) => match.metadata.text)
       .join('\n\n');
+    console.log('context for the lllm', context);
 
     // 4. Format the prompt
     const prompt = formatPrompt(context, query);
@@ -77,7 +81,7 @@ router.get('/history', async (req, res) => {
     const { sessionId } = req.query;
 
     if (!sessionId) {
-      return res.status(400).json({ error: 'sessionId is required' });
+      return res.status(404).json({ error: 'sessionId is required' });
     }
 
     const historyKey = `session:${sessionId}`;
@@ -87,7 +91,7 @@ router.get('/history', async (req, res) => {
     const history = await redisClient.get(historyKey);
 
     if (!history) {
-      return res.status(404).json({ error: 'No chat history found' });
+      return res.status(400).json({ error: 'No chat history found' });
     }
 
     // Parse the string into an array of messages

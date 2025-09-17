@@ -3,7 +3,6 @@ import cors from 'cors';
 import { APP_PORT } from './config/credentials.js';
 import chatRoutes from './routes/chat.js';
 import { connectRedis } from './config/redis.js';
-import { createLLMClient, generateResponse } from './utils/llm.js';
 import { extract_data } from './extract.js';
 import { createPineconeClient } from './utils/pinecone.js';
 

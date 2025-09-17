@@ -14,7 +14,7 @@ export async function createLLMClient(params) {
 
 export async function generateResponse(agent, query) {
   const response = await agent.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-2.5-flash-lite',
     contents: query,
   });
   console.log(response.text);
